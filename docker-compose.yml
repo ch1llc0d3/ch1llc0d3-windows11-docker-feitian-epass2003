@@ -1,0 +1,53 @@
+# Windows 11 via dockurr/windows with Feitian ePass2003 USB passthrough.
+# Requires: Docker Engine 29+, KVM, masked (or bypassed) pcscd for this CCID device.
+#
+# Usage:
+#   cp .env.example .env
+#   # edit .env — passwords, RAM, USB VID/PID if needed
+#   docker compose up -d
+#
+# Access: noVNC http://127.0.0.1:8006/  |  RDP 127.0.0.1:3389
+
+services:
+  windows:
+    image: dockurr/windows
+    container_name: ${CONTAINER_NAME:-windows-guest}
+
+    # USB passthrough and QEMU need broad device access; dockurr documents --privileged.
+    privileged: true
+
+    ports:
+      # noVNC — bind to loopback only
+      - "127.0.0.1:${NOVNC_PORT:-8006}:8006"
+      # RDP (TCP + UDP)
+      - "127.0.0.1:${RDP_PORT:-3389}:3389/tcp"
+      - "127.0.0.1:${RDP_PORT:-3389}:3389/udp"
+
+    volumes:
+      # Persistent Windows disk image and state (override STORAGE_DIR in .env)
+      - ${STORAGE_DIR:-${HOME}/.windows}:/storage
+      # Host folder exposed as D:\ in the guest
+      - ${SHARED_DIR:-${HOME}/Windows}:/shared
+
+    devices:
+      # Hardware virtualization
+      - /dev/kvm
+      # TAP networking used by dockurr
+      - /dev/net/tun
+      # Required for usb-host passthrough by vendor/product
+      - /dev/bus/usb
+
+    environment:
+      VERSION: ${VERSION:-11}
+      USERNAME: ${USERNAME:-windows}
+      PASSWORD: ${PASSWORD:-admin}
+      RAM_SIZE: ${RAM_SIZE:-4G}
+      DISK_SIZE: ${DISK_SIZE:-64G}
+      CPU_CORES: ${CPU_CORES:-2}
+      TZ: ${TZ:-America/Asuncion}
+      # Appended to QEMU cmdline by dockurr: RTC + usb-host on existing xhci bus
+      ARGUMENTS: >-
+        -rtc base=localtime,clock=host,driftfix=slew
+        -device usb-host,bus=xhci.0,vendorid=0x${USB_VENDOR:?Set USB_VENDOR in .env},productid=0x${USB_PRODUCT:?Set USB_PRODUCT in .env}
+
+    restart: unless-stopped

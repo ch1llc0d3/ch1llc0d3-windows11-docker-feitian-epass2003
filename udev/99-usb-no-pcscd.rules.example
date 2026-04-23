@@ -1,0 +1,6 @@
+# Narrow udev override: stop pcscd from claiming ONE USB CCID device by VID/PID.
+# 1. Copy this file to 99-usb-no-pcscd.rules and replace VVVV / PPPP with hex from `lsusb`.
+# 2. sudo cp 99-usb-no-pcscd.rules /etc/udev/rules.d/
+# 3. sudo udevadm control --reload-rules && sudo udevadm trigger
+
+SUBSYSTEM=="usb", ATTR{idVendor}=="VVVV", ATTR{idProduct}=="PPPP", ENV{ID_SMARTCARD_READER}="", TAG-="systemd"
